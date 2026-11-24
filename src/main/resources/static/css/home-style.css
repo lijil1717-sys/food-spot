@@ -1630,7 +1630,9 @@ html {
     right: 0;
     top: 100%;
     background-color: #ffffff;
-    min-width: 200px;
+    min-width: 250px;
+    width: 250px;
+    box-sizing: border-box;
     box-shadow: 0px 8px 16px rgba(0, 0, 0, 0.1);
     border-radius: 8px;
     padding: 12px 16px;
@@ -2792,4 +2794,122 @@ header, .navbar, .top-nav-bar {
     color: #777;
     font-size: 16px;
     font-weight: 500;
+}
+
+/* LOGIN REQUIRED POPUP */
+.login-popup-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 99999;
+    padding: 15px;
+}
+
+.login-popup-overlay[hidden] {
+    display: none !important;
+}
+
+.login-popup-box {
+    background: #fff;
+    width: 100%;
+    max-width: 380px;
+    padding: 30px 25px;
+    border-radius: 18px;
+    text-align: center;
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.25);
+    animation: loginPopupShow 0.25s ease;
+}
+
+.login-popup-icon {
+    font-size: 38px;
+    margin-bottom: 12px;
+}
+
+.login-popup-box h2 {
+    margin: 0 0 12px;
+    color: #222;
+    font-size: 23px;
+}
+
+.login-popup-box p {
+    color: #666;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+.login-popup-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+.login-popup-btn,
+.login-popup-cancel {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.login-popup-btn {
+    background: #f97316;
+    color: white;
+}
+
+.login-popup-cancel {
+    background: #eee;
+    color: #333;
+}
+
+@keyframes loginPopupShow {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* MOBILE FIX: Hide card details and rating while Food Gallery is open */
+@media screen and (max-width: 768px) {
+
+    #food-spots-container .food-spot-card.is-zoomed .spot-media-container,
+    #food-spots-container .food-spot-card.is-zoomed .spot-details,
+    #food-spots-container .food-spot-card.is-zoomed .spot-rating-box,
+    #food-spots-container .food-spot-card.is-zoomed .spot-review-container,
+    #food-spots-container .food-spot-card.is-zoomed .view-form {
+        display: none !important;
+    }
+
+    #food-spots-container .food-spot-card.zoomed .spot-media-container,
+    #food-spots-container .food-spot-card.zoomed .spot-details,
+    #food-spots-container .food-spot-card.zoomed .spot-rating-box,
+    #food-spots-container .food-spot-card.zoomed .spot-review-container,
+    #food-spots-container .food-spot-card.zoomed .view-form {
+        display: none !important;
+    }
+
+    #food-spots-container .food-spot-card.is-zoomed .card-gallery-grid,
+    #food-spots-container .food-spot-card.zoomed .card-gallery-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
+        margin: 0 !important;
+    }
+}
+
+/* Profile dropdown width */
+#profileDropdown {
+    width: 220px !important;
+    min-width: 220px !important;
+    max-width: 90vw;
+    box-sizing: border-box;
 }

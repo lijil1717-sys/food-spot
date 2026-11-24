@@ -11,7 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../static/css/home-style.css" th:href="@{/css/home-style.css}">
 </head>
-<body>
+<body th:attr="data-logged-in=${userEmail != null}">
 
     <!-- NAVBAR HEADER -->
     <header class="voldog-navbar">
@@ -49,20 +49,76 @@
                 <a href="#" id="profileMenuBtn" class="menu-item" style="color: #000000;">Profile</a>
                 
                 <div id="profileDropdown" class="dropdown-content">
-                    <p class="dropdown-name" th:text="${userName}">User Name</p>
-                    <p class="dropdown-email" th:text="${userEmail}">user@example.com</p>
-                    <hr class="dropdown-divider">
-                    <p class="dropdown-rated">You have rated <span id="profile-rated-count" th:text="${userRatedCount}">0</span> spots</p>
-                    <p class="dropdown-rated">You have saved <span id="profile-saved-count" th:text="${userSavedCount}">0</span> spots</p>
-                    <p class="dropdown-rated">You have shared <span id="profile-shared-count" th:text="${userSharedCount}">0</span> spots</p>
-                    <hr class="dropdown-divider">
-                    <p class="dropdown-email" style="font-size: 0.85rem; color: #666;">
-                        Joined: <span th:text="${#temporals.format(userCreatedAt, 'dd-MM-yyyy HH:mm')}">11-08-2026 19:47</span>
-                    </p>
-                </div>
+
+    <!-- Logged-in user profile -->
+    <div th:if="${userEmail != null}">
+
+        <p class="dropdown-name" th:text="${userName}">
+            User Name
+        </p>
+
+        <p class="dropdown-email" th:text="${userEmail}">
+            user@example.com
+        </p>
+
+        <hr class="dropdown-divider">
+
+        <p class="dropdown-rated">
+            You have rated
+            <span id="profile-rated-count" th:text="${userRatedCount}">0</span>
+            spots
+        </p>
+
+        <p class="dropdown-rated">
+            You have saved
+            <span id="profile-saved-count" th:text="${userSavedCount}">0</span>
+            spots
+        </p>
+
+        <p class="dropdown-rated">
+            You have shared
+            <span id="profile-shared-count" th:text="${userSharedCount}">0</span>
+            spots
+        </p>
+
+        <hr class="dropdown-divider">
+
+        <p class="dropdown-email"
+           style="font-size: 0.85rem; color: #666;">
+            Joined:
+            <span th:text="${userCreatedAt != null ? #temporals.format(userCreatedAt, 'dd-MM-yyyy HH:mm') : ''}">
+            </span>
+        </p>
+
+    </div>
+
+    <!-- Guest user profile -->
+    <div th:unless="${userEmail != null}">
+
+        <p class="dropdown-name">Welcome to FoodSpot!</p>
+
+        <p class="dropdown-email">
+            Sign in to access your profile.
+        </p>
+
+        <hr class="dropdown-divider">
+
+        <a href="/foodspot"
+           class="nav-logout-btn"
+           style="display:block; text-align:center; text-decoration:none;">
+            Sign In
+        </a>
+
+    </div>
+
+</div>
             </div>
             
-            <button id="logoutBtn" class="nav-logout-btn">Sign Out</button>
+            <button id="logoutBtn"
+        class="nav-logout-btn"
+        th:if="${userEmail != null}">
+    Sign Out
+</button>
         </nav>
     </div>
 </header>
@@ -359,9 +415,35 @@
                     </div> 
                 </div> 
                 
-                <p th:if="${#lists.isEmpty(spots)}" class="empty-state-msg">
-                    No food spots saved yet.
-                </p>
+               <!-- Guest selects Saved Spots -->
+<div th:if="${#lists.isEmpty(spots)
+             and selectedFilter == 'saved'
+             and userEmail == null}"
+     class="empty-state-msg">
+
+    <p>Please sign in to view and save your favourite spots.</p>
+
+    <a href="/foodspot"
+       style="color:#f97316; font-weight:600; text-decoration:underline;">
+        Login here
+    </a>
+
+</div>
+
+<!-- Logged-in user has no saved spots -->
+<p th:if="${#lists.isEmpty(spots)
+           and selectedFilter == 'saved'
+           and userEmail != null}"
+   class="empty-state-msg">
+    No food spots saved yet.
+</p>
+
+<!-- Other filters have no matching spots -->
+<p th:if="${#lists.isEmpty(spots)
+           and selectedFilter != 'saved'}"
+   class="empty-state-msg">
+    No food spots found.
+</p>
             </div> 
 
             <div th:if="${spots != null and #lists.size(spots) > 8}" class="stylish-pagination-controls">
@@ -414,6 +496,30 @@
 </div>
     </section>
 
+    <!-- LOGIN REQUIRED POPUP -->
+<div id="loginRequiredPopup" class="login-popup-overlay" hidden>
+    <div class="login-popup-box">
+
+        <div class="login-popup-icon">🔒</div>
+
+        <h2>Login Required</h2>
+
+        <p id="loginPopupMessage">
+            You are not logged in. Please log in to continue.
+        </p>
+
+        <div class="login-popup-actions">
+            <button type="button" onclick="goToLogin()" class="login-popup-btn">
+                Login
+            </button>
+
+            <button type="button" onclick="closeLoginPopup()" class="login-popup-cancel">
+                Cancel
+            </button>
+        </div>
+
+    </div>
+</div>
     <script src="../static/js/home.js" th:src="@{/js/home.js}"></script>
     <script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBNLrxFmrgMZtzaXxEI-dUB_Z8TLg7iQxA&libraries=places&callback=initMap"></script>
 </body>

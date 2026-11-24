@@ -1,3 +1,4 @@
+
 package com.foodspot.foodspot_user.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,7 @@ import com.foodspot.foodspot_user.repository.UserRatingRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -46,7 +48,12 @@ public class UserViewController {
     @Autowired
     private NewSpotRepository newSpotRepository;
 
-    @GetMapping({"/home", "/foodspothome"})
+    // =========================================================
+    // PUBLIC HOMEPAGE
+    // Guests and logged-in users can access the homepage.
+    // =========================================================
+
+  @GetMapping({"/", "/home", "/foodspothome"})
     public String index(
             @RequestParam(value = "district", required = false) String district,
             @RequestParam(value = "filter", required = false) String filter,
@@ -55,190 +62,331 @@ public class UserViewController {
             HttpServletRequest request,
             HttpServletResponse response,
             Model model) {
-    
-        // Fetch User details from MongoDB using the email stored in the session
-        String loggedInEmail = (session != null) ? (String) session.getAttribute("loggedInUserEmail") : null;
-        
-        // ---> SECURITY CHECK: If user is not logged in <---
-        if (loggedInEmail == null) {
-            boolean isAjax = (ajax != null && ajax) || "XMLHttpRequest".equals(request.getHeader("X-Requested-With"));
-            if (isAjax) {
-                try {
-                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Session expired");
-                    return null;
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            }
-            return "redirect:/foodspot"; 
+
+        // Get logged-in user details if a session exists.
+        // Guests are also allowed to browse the homepage.
+
+        String loggedInEmail = (session != null)
+                ? (String) session.getAttribute("loggedInUserEmail")
+                : null;
+
+        UserModel loggedInUser = null;
+
+        if (loggedInEmail != null) {
+            Query userQuery = new Query(
+                    Criteria.where("email").is(loggedInEmail));
+
+            loggedInUser = mongoTemplate.findOne(
+                    userQuery, UserModel.class, "User");
         }
-        
-        Query userQuery = new Query(Criteria.where("email").is(loggedInEmail));
-        UserModel loggedInUser = mongoTemplate.findOne(userQuery, UserModel.class, "User");
-        
+
+        // Add user details only when logged in.
+
         if (loggedInUser != null) {
             model.addAttribute("userName", loggedInUser.getName());
             model.addAttribute("userEmail", loggedInUser.getEmail());
             model.addAttribute("userCreatedAt", loggedInUser.getCreatedAt());
         } else {
             model.addAttribute("userName", "User");
-            model.addAttribute("userEmail", loggedInEmail);
+            model.addAttribute("userEmail", null);
         }
 
-        // ---> Count how many spots this user has rated using userId <---
+        // Count rated spots.
+
         long userRatedCount = 0;
+
         if (loggedInUser != null && loggedInUser.getId() != null) {
-            userRatedCount = userRatingRepository.countByUserId(loggedInUser.getId());
+            userRatedCount =
+                    userRatingRepository.countByUserId(loggedInUser.getId());
         }
+
         model.addAttribute("userRatedCount", userRatedCount);
 
-        // ---> Count how many spots this user has saved using userId <---
+        // Count saved spots.
+
         long userSavedCount = 0;
+
         if (loggedInUser != null && loggedInUser.getId() != null) {
-            userSavedCount = savedSpotRepository.countByUserId(loggedInUser.getId());
+            userSavedCount =
+                    savedSpotRepository.countByUserId(loggedInUser.getId());
         }
+
         model.addAttribute("userSavedCount", userSavedCount);
 
-        // ---> Count how many spots this user has shared using userId <---
+        // Count shared spots.
+
         long userSharedCount = 0;
+
         if (loggedInUser != null && loggedInUser.getId() != null) {
-            userSharedCount = newSpotRepository.countByUserId(loggedInUser.getId());
+            userSharedCount =
+                    newSpotRepository.countByUserId(loggedInUser.getId());
         }
+
         model.addAttribute("userSharedCount", userSharedCount);
+
+        // Build the food spot query.
 
         Query query = new Query();
 
-        if (district != null && !district.trim().isEmpty() && !district.equalsIgnoreCase("all")) {
+        // District filter.
+
+        if (district != null
+                && !district.trim().isEmpty()
+                && !district.equalsIgnoreCase("all")) {
+
             query.addCriteria(Criteria.where("district").is(district));
+
         } else {
-            district = null; 
+            district = null;
         }
 
-        if (filter != null && !filter.trim().isEmpty() && !filter.equalsIgnoreCase("all")) {
+        // Food category filters.
+
+        if (filter != null
+                && !filter.trim().isEmpty()
+                && !filter.equalsIgnoreCase("all")) {
+
             if (filter.equalsIgnoreCase("stayin")) {
+
                 query.addCriteria(Criteria.where("stayIn").is(true));
+
             } else if (filter.equalsIgnoreCase("nonveg")) {
+
                 query.addCriteria(Criteria.where("nonveg").is(true));
+
             } else if (filter.equalsIgnoreCase("veg")) {
+
                 query.addCriteria(Criteria.where("veg").is(true));
+
             } else if (filter.equalsIgnoreCase("coolbar")) {
+
                 query.addCriteria(Criteria.where("coolbar").is(true));
+
             } else if (filter.equalsIgnoreCase("saved")) {
+
+                // Only logged-in users can view saved spots.
+
                 if (loggedInUser != null) {
-                    List<SavedSpotModel> userSaves = savedSpotRepository.findByUserId(loggedInUser.getId());
-                    List<String> savedSpotIds = userSaves.stream().map(SavedSpotModel::getSpotId).collect(Collectors.toList());
-                    query.addCriteria(Criteria.where("_id").in(savedSpotIds.isEmpty() ? List.of("none") : savedSpotIds));
+
+                    List<SavedSpotModel> userSaves =
+                            savedSpotRepository.findByUserId(
+                                    loggedInUser.getId());
+
+                    List<String> savedSpotIds = userSaves.stream()
+                            .map(SavedSpotModel::getSpotId)
+                            .collect(Collectors.toList());
+
+                    query.addCriteria(
+                            Criteria.where("_id").in(
+                                    savedSpotIds.isEmpty()
+                                            ? List.of("none")
+                                            : savedSpotIds
+                            )
+                    );
+
+                } else {
+
+                    // Guests should see no results in Saved filter.
+
+                    query.addCriteria(
+                            Criteria.where("_id").in(List.of("none")));
                 }
             }
+
         } else {
             filter = null;
         }
 
-        List<SpotModel> spots = mongoTemplate.find(query, SpotModel.class, "Spots");
+        // Fetch food spots.
 
-        // ---> Fetch saved spot IDs for current user to render bookmark states <---
+        List<SpotModel> spots =
+                mongoTemplate.find(query, SpotModel.class, "Spots");
+
+        // Fetch saved spot IDs for the logged-in user.
+
         List<String> userSavedSpotIds = Collections.emptyList();
+
         if (loggedInUser != null && loggedInUser.getId() != null) {
-            userSavedSpotIds = savedSpotRepository.findByUserId(loggedInUser.getId())
-                .stream().map(SavedSpotModel::getSpotId).collect(Collectors.toList());
+
+            userSavedSpotIds = savedSpotRepository
+                    .findByUserId(loggedInUser.getId())
+                    .stream()
+                    .map(SavedSpotModel::getSpotId)
+                    .collect(Collectors.toList());
         }
 
-        // ---> ULTRA-OPTIMIZED: Fetch ratings ONLY for the spots currently displayed <---
+        // Fetch ratings for displayed spots only.
+
         List<String> spotIds = spots.stream()
-            .map(SpotModel::getId)
-            .collect(Collectors.toList());
+                .map(SpotModel::getId)
+                .collect(Collectors.toList());
 
-        List<UserRatingModel> relevantRatings = spotIds.isEmpty() ? Collections.emptyList() : userRatingRepository.findBySpotIdIn(spotIds);
+        List<UserRatingModel> relevantRatings =
+                spotIds.isEmpty()
+                        ? Collections.emptyList()
+                        : userRatingRepository.findBySpotIdIn(spotIds);
 
-        Map<String, List<UserRatingModel>> ratingsBySpotId = relevantRatings.stream()
-            .collect(Collectors.groupingBy(UserRatingModel::getSpotId));
+        Map<String, List<UserRatingModel>> ratingsBySpotId =
+                relevantRatings.stream()
+                        .collect(Collectors.groupingBy(
+                                UserRatingModel::getSpotId));
 
-        // ---> FETCH CURRENT USER'S INDIVIDUAL REVIEWS FOR DISPLAY ON FORMS <---
+        // Fetch current user's individual reviews.
+
         Map<String, UserRatingModel> userReviewsMap = new HashMap<>();
-        if (loggedInUser != null && loggedInUser.getId() != null && !spotIds.isEmpty()) {
-            List<UserRatingModel> myReviews = userRatingRepository.findByUserIdAndSpotIdIn(loggedInUser.getId(), spotIds);
+
+        if (loggedInUser != null
+                && loggedInUser.getId() != null
+                && !spotIds.isEmpty()) {
+
+            List<UserRatingModel> myReviews =
+                    userRatingRepository.findByUserIdAndSpotIdIn(
+                            loggedInUser.getId(), spotIds);
+
             for (UserRatingModel review : myReviews) {
                 userReviewsMap.put(review.getSpotId(), review);
             }
         }
 
+        // Calculate average ratings and counts.
+
         Map<String, Double> spotAverages = new HashMap<>();
         Map<String, Integer> spotCounts = new HashMap<>();
 
         for (SpotModel spot : spots) {
+
             int adminRatings = spot.getAdminRatings();
-            double userRatingsSum = (spot.getRatings() != null) ? spot.getRatings() : 0.0;
+
+            double userRatingsSum =
+                    (spot.getRatings() != null)
+                            ? spot.getRatings()
+                            : 0.0;
+
             double totalSum = adminRatings + userRatingsSum;
 
-            List<UserRatingModel> userReviews = ratingsBySpotId.getOrDefault(spot.getId(), Collections.emptyList());
-            int totalUsers = userReviews.size() + 1; 
+            List<UserRatingModel> userReviews =
+                    ratingsBySpotId.getOrDefault(
+                            spot.getId(), Collections.emptyList());
+
+            int totalUsers = userReviews.size() + 1;
 
             double averageRating = 0.0;
+
             if (totalUsers > 0) {
                 averageRating = totalSum / totalUsers;
-                averageRating = Math.round(averageRating * 100.0) / 100.0;
+                averageRating =
+                        Math.round(averageRating * 100.0) / 100.0;
             }
 
             spotAverages.put(spot.getId(), averageRating);
             spotCounts.put(spot.getId(), totalUsers);
         }
 
-        // ---> FILTER TOP SPOTS BASED ON AVERAGE RATING (4.0 TO 5.0) <---
+        // Top spots filter.
+
         if (filter != null && filter.equalsIgnoreCase("top")) {
+
             spots = spots.stream()
-                .filter(spot -> {
-                    double avg = spotAverages.getOrDefault(spot.getId(), 0.0);
-                    return avg >= 4.0 && avg <= 5.0;
-                })
-                .collect(Collectors.toList());
+                    .filter(spot -> {
+                        double avg = spotAverages.getOrDefault(
+                                spot.getId(), 0.0);
+
+                        return avg >= 4.0 && avg <= 5.0;
+                    })
+                    .collect(Collectors.toList());
         }
+
+        // Send data to Thymeleaf.
 
         model.addAttribute("spots", spots);
         model.addAttribute("spotAverages", spotAverages);
         model.addAttribute("spotCounts", spotCounts);
         model.addAttribute("userSavedSpotIds", userSavedSpotIds);
-        model.addAttribute("userReviewsMap", userReviewsMap); // <--- Passed to Thymeleaf fragment
+        model.addAttribute("userReviewsMap", userReviewsMap);
         model.addAttribute("selectedDistrict", district);
         model.addAttribute("selectedFilter", filter);
 
-        // Auto-detect AJAX request header or explicit parameter
-        boolean isAjaxRequest = (ajax != null && ajax) || "XMLHttpRequest".equals(request.getHeader("X-Requested-With"));
+        // Handle AJAX requests.
+
+        boolean isAjaxRequest =
+                (ajax != null && ajax)
+                || "XMLHttpRequest".equals(
+                        request.getHeader("X-Requested-With"));
+
         if (isAjaxRequest) {
             return "foodspothome :: spotSectionFragment";
         }
-        
+
         return "foodspothome";
     }
 
-    // ---> TOGGLE SAVE/UNSAVE AJAX ENDPOINT <---
+    // =========================================================
+    // SAVE / UNSAVE FOOD SPOT
+    // Login required.
+    // =========================================================
+
     @PostMapping("/api/auth/toggle-save")
     @ResponseBody
-    public ResponseEntity<?> toggleSaveSpot(@RequestBody Map<String, String> request, HttpSession session) {
-        String loggedInEmail = (session != null) ? (String) session.getAttribute("loggedInUserEmail") : null;
+    public ResponseEntity<?> toggleSaveSpot(
+            @RequestBody Map<String, String> request,
+            HttpSession session) {
+
+        String loggedInEmail =
+                (session != null)
+                        ? (String) session.getAttribute("loggedInUserEmail")
+                        : null;
+
+        // Protect save functionality.
+
         if (loggedInEmail == null) {
             return ResponseEntity.status(401).body("Unauthorized");
         }
 
-        Query userQuery = new Query(Criteria.where("email").is(loggedInEmail));
-        UserModel loggedInUser = mongoTemplate.findOne(userQuery, UserModel.class, "User");
-        if (loggedInUser == null) return ResponseEntity.status(404).body("User not found");
+        Query userQuery = new Query(
+                Criteria.where("email").is(loggedInEmail));
+
+        UserModel loggedInUser = mongoTemplate.findOne(
+                userQuery, UserModel.class, "User");
+
+        if (loggedInUser == null) {
+            return ResponseEntity.status(404).body("User not found");
+        }
 
         String spotId = request.get("spotId");
-        if (spotId == null) return ResponseEntity.badRequest().body("Spot ID missing");
 
-        Optional<SavedSpotModel> existing = savedSpotRepository.findByUserIdAndSpotId(loggedInUser.getId(), spotId);
+        if (spotId == null || spotId.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Spot ID missing");
+        }
+
+        Optional<SavedSpotModel> existing =
+                savedSpotRepository.findByUserIdAndSpotId(
+                        loggedInUser.getId(), spotId);
+
         boolean isSaved;
+
         if (existing.isPresent()) {
+
             savedSpotRepository.delete(existing.get());
             isSaved = false;
+
         } else {
-            savedSpotRepository.save(new SavedSpotModel(loggedInUser.getId(), spotId));
+
+            savedSpotRepository.save(
+                    new SavedSpotModel(loggedInUser.getId(), spotId));
+
             isSaved = true;
         }
 
-        // Recalculate live total saved count for the user
-        long updatedSavedCount = savedSpotRepository.countByUserId(loggedInUser.getId());
+        // Recalculate saved count.
 
-        return ResponseEntity.ok(Map.of("saved", isSaved, "savedCount", updatedSavedCount));
+        long updatedSavedCount =
+                savedSpotRepository.countByUserId(loggedInUser.getId());
+
+        return ResponseEntity.ok(
+                Map.of(
+                        "saved", isSaved,
+                        "savedCount", updatedSavedCount
+                )
+        );
     }
 }

@@ -89,12 +89,29 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Session Log-Out Redirection
-    if (logoutBtn) {
-        logoutBtn.addEventListener("click", (e) => {
-            e.preventDefault();
-            window.location.href = "index.html";
+   // Session Log-Out
+if (logoutBtn) {
+    logoutBtn.addEventListener("click", function(e) {
+        e.preventDefault();
+
+        fetch('/api/auth/logout', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            if (response.ok) {
+                window.location.href = '/foodspot';
+            } else {
+                alert("Logout failed. Please try again.");
+            }
+        })
+        .catch(error => {
+            console.error('Error during logout:', error);
         });
-    }
+    });
+}
 
     // Dynamic Navbar Scroll Styling Class
     const navbar = document.querySelector('.voldog-navbar');
@@ -854,6 +871,11 @@ function submitReviewAjax(event, form) {
     event.preventDefault();
     event.stopPropagation();
 
+        // Stop guests from submitting reviews
+    if (document.body.dataset.loggedIn !== "true") {
+        showLoginPopup("You are not logged in. Please log in to submit your review.");
+        return;
+    }
     // Prevent rapid double-clicks
     if (form.getAttribute('data-submitting') === 'true') {
         return;
@@ -1001,25 +1023,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 });
-document.getElementById("logoutBtn").addEventListener("click", function() {
-    fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        }
-    })
-    .then(response => {
-        if (response.ok) {
-            // Change this to your actual login page URL endpoint
-            window.location.href = '/foodspot'; 
-        } else {
-            alert("Logout failed. Please try again.");
-        }
-    })
-    .catch(error => {
-        console.error('Error during logout:', error);
-    });
-});
+
 // ==========================================
 // 1. LOAD EXISTING REVIEW ON PAGE LOAD
 // ==========================================
@@ -1107,28 +1111,43 @@ function renderSpotRatings() {
         }
     });
 }
+renderSpotRatings();
 
-// ==========================================
-// SINGLE INITIALIZATION ON PAGE LOAD
-// ==========================================
-document.addEventListener("DOMContentLoaded", () => {
-    // 1. Render card ratings and counts
+function initializeSpotRatingsAndReviews() {
+
+    // Render average ratings and rating counts
     renderSpotRatings();
 
-    // 2. Load any existing user reviews into active forms
+    // Load existing individual reviews
     const forms = document.querySelectorAll('form');
+
     forms.forEach(form => {
         const spotIdInput = form.querySelector('input[name="spotId"]');
         const commentInput = form.querySelector('.review-textarea');
-        
+
         if (spotIdInput && spotIdInput.value && commentInput) {
             loadExistingReview(spotIdInput.value, form);
         }
     });
-});
+}
 
+// Run correctly whether the script loads before or after DOM readiness
+if (document.readyState === "loading") {
+    document.addEventListener(
+        "DOMContentLoaded",
+        initializeSpotRatingsAndReviews
+    );
+} else {
+    initializeSpotRatingsAndReviews();
+}
 // Toggle Save/Bookmark API Call
 function toggleSaveSpot(btn) {
+
+        // Stop guests from saving spots
+    if (document.body.dataset.loggedIn !== "true") {
+        showLoginPopup("You are not logged in. Please log in to save your favourite food spots.");
+        return;
+    }
     // Prevent the click from bubbling up and triggering card zoom/expansion
     if (event) event.stopPropagation();
     
@@ -1311,3 +1330,29 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 });
+
+// ==========================================
+// LOGIN REQUIRED POPUP
+// ==========================================
+
+function showLoginPopup(message) {
+    const popup = document.getElementById("loginRequiredPopup");
+    const messageElement = document.getElementById("loginPopupMessage");
+
+    if (!popup) return;
+
+    messageElement.textContent = message;
+    popup.hidden = false;
+}
+
+function closeLoginPopup() {
+    const popup = document.getElementById("loginRequiredPopup");
+
+    if (popup) {
+        popup.hidden = true;
+    }
+}
+
+function goToLogin() {
+    window.location.href = "/foodspot";
+}

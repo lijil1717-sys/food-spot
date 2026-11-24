@@ -789,13 +789,26 @@ function updateFoodSpotsPagination() {
 }
 
 // Navigate to previous or next group of 10 pages
+
+// Navigate to the first page of the previous or next group of 7
 function slideFoodSpots(direction) {
 
-    currentFoodPage += direction * PAGE_NUMBERS_LIMIT;
+    // Find the first page of the current group
+    const currentGroupStart =
+        Math.floor(currentFoodPage / PAGE_NUMBERS_LIMIT) * PAGE_NUMBERS_LIMIT;
+
+    if (direction > 0) {
+        // Move to the first page of the next group
+        currentFoodPage = currentGroupStart + PAGE_NUMBERS_LIMIT;
+    } else {
+        // Move to the first page of the previous group
+        currentFoodPage = Math.max(0, currentGroupStart - PAGE_NUMBERS_LIMIT);
+    }
 
     updateFoodSpotsPagination();
     scrollToSpotsTop();
 }
+
 
 // Navigate to a selected page
 function goToPage(pageNum) {

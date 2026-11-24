@@ -8,8 +8,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class WebController {
 
     // Serves the login/auth page at both root and /foodspot
-    @GetMapping({"/", "/foodspot"})
+   @GetMapping("/foodspot")
     public String foodSpotPage() {
-        return "foodspot";
+    return "foodspot";
     }
 }
